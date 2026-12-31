@@ -16,11 +16,7 @@ function Import-CmdEnv {
 
     foreach ($name in @($processEnvironment.Keys)) {
         if (-not $cmdEnvironment.ContainsKey($name)) {
-            [System.Environment]::SetEnvironmentVariable(
-                [string]$name,
-                $null,
-                [System.EnvironmentVariableTarget]::Process
-            )
+            Remove-Item -LiteralPath ("Env:\{0}" -f $name) -Force -ErrorAction Stop
         }
     }
 
