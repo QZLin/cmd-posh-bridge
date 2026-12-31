@@ -47,9 +47,7 @@ function Get-CmdEnvironment {
     $successMarker = $token + '_SUCCESS'
     $environmentMarker = $token + '_ENV'
     $command = 'call "{0}" && echo {1} & echo {2} & set' -f $FilePath, $successMarker, $environmentMarker
-    $output = @(& $env:ComSpec /d /q /s /c ('"{0}"' -f $command))
-
-    Write-Verbose ($output -join "`n")
+    $output = @(& $env:ComSpec /d /q /c $command)
 
     $environmentMarkerIndex = [Array]::LastIndexOf($output, $environmentMarker)
     if ($environmentMarkerIndex -lt 0) {
@@ -72,6 +70,7 @@ function Get-CmdEnvironment {
         $environment[$name] = $line.Substring($separator + 1)
     }
 
+    Write-Verbose ("Imported {0} environment variables from '{1}'." -f $environment.Count, $FilePath)
     return $environment
 }
 
