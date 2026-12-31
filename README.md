@@ -3,7 +3,7 @@ Import environment variable to powershell from cmd/bat script
 
 ## Structure
 
-Bridge will try to execute cmd/bat script, then set env variables for powershell
+The module executes a `.cmd` or `.bat` script in `cmd.exe` and imports the resulting process environment into PowerShell. Variables added, changed, or removed by the script are synchronized. If the script fails, the import is aborted.
 
 **Caution**: Only import your trusted script, malicious scripts will harm you pc
 

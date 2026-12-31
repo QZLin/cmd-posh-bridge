@@ -1,31 +1,78 @@
-$uuid = "59985486-5787-4770-9b23-da9182e660b7"
-# UUID should be unique, consider to generate a new uuid if you folk this repo
-
-function Import-CmdEnv() {
+function Import-CmdEnv {
     [CmdletBinding()]
-    Param(
+    param(
+        [Parameter(Mandatory = $true, Position = 0)]
+        [ValidateNotNullOrEmpty()]
         [string]$CmdPath
     )
-    $c = get_cmd_set($CmdPath)
-    import_env($c) | Out-Null
-}
 
-function get_cmd_set($CmdPath) {
-    $file = Get-Item $CmdPath -ErrorAction Stop
-    $output = cmd /Q /C "`"$($file.FullName)`" & echo. & echo $uuid & set"
-    Write-Verbose (Join-String -InputObject $output -Separator "`n")
-    $output = $output[([Array]::LastIndexOf($output, $uuid) + 1)..$output.Length]
-    return $output
-}
-
-function import_env($env_str) {
-    Push-Location Env:
-    foreach ($line in $env_str) {
-        if ($line -Match '^(.*?)=(.*)$') {} else { continue }
-        $name = $Matches[1]
-        $value = $Matches[2]
-        Set-Content -Path $name -Value $value
+    $file = Get-Item -LiteralPath $CmdPath -ErrorAction Stop
+    if ($file.PSIsContainer) {
+        throw "'$CmdPath' is not a file."
     }
-    Pop-Location
+
+    $cmdEnvironment = Get-CmdEnvironment -FilePath $file.FullName
+    $processEnvironment = [System.Environment]::GetEnvironmentVariables()
+
+    foreach ($name in @($processEnvironment.Keys)) {
+        if (-not $cmdEnvironment.ContainsKey($name)) {
+            [System.Environment]::SetEnvironmentVariable(
+                [string]$name,
+                $null,
+                [System.EnvironmentVariableTarget]::Process
+            )
+        }
+    }
+
+    foreach ($name in $cmdEnvironment.Keys) {
+        [System.Environment]::SetEnvironmentVariable(
+            [string]$name,
+            [string]$cmdEnvironment[$name],
+            [System.EnvironmentVariableTarget]::Process
+        )
+    }
 }
+
+function Get-CmdEnvironment {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath
+    )
+
+    if (-not $env:ComSpec) {
+        throw 'cmd.exe could not be located because ComSpec is not set.'
+    }
+
+    $token = '__CMD_POSH_BRIDGE_' + [guid]::NewGuid().ToString('N')
+    $successMarker = $token + '_SUCCESS'
+    $environmentMarker = $token + '_ENV'
+    $command = 'call "{0}" && echo {1} & echo {2} & set' -f $FilePath, $successMarker, $environmentMarker
+    $output = @(& $env:ComSpec /d /q /s /c ('"{0}"' -f $command))
+
+    Write-Verbose ($output -join "`n")
+
+    $environmentMarkerIndex = [Array]::LastIndexOf($output, $environmentMarker)
+    if ($environmentMarkerIndex -lt 0) {
+        throw "cmd.exe did not return the environment marker for '$FilePath'."
+    }
+
+    if ([Array]::LastIndexOf($output, $successMarker, $environmentMarkerIndex) -lt 0) {
+        throw "The command script '$FilePath' did not complete successfully."
+    }
+
+    $environment = @{}
+    for ($index = $environmentMarkerIndex + 1; $index -lt $output.Count; $index++) {
+        $line = [string]$output[$index]
+        $separator = $line.IndexOf('=')
+        if ($separator -le 0) {
+            continue
+        }
+
+        $name = $line.Substring(0, $separator)
+        $environment[$name] = $line.Substring($separator + 1)
+    }
+
+    return $environment
+}
+
 Export-ModuleMember -Function Import-CmdEnv
