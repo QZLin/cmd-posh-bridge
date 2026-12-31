@@ -46,7 +46,7 @@ function Get-CmdEnvironment {
     $token = '__CMD_POSH_BRIDGE_' + [guid]::NewGuid().ToString('N')
     $successMarker = $token + '_SUCCESS'
     $environmentMarker = $token + '_ENV'
-    $command = 'call "{0}" && echo {1} & echo {2} & set' -f $FilePath, $successMarker, $environmentMarker
+    $command = "`"$FilePath`" && echo $successMarker & echo $environmentMarker & set"
     $output = @(& $env:ComSpec /d /q /c $command)
 
     $environmentMarkerIndex = [Array]::LastIndexOf($output, $environmentMarker)
