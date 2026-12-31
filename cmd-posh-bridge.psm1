@@ -52,7 +52,8 @@ function Get-CmdEnvironment {
 
     $environmentMarkerIndex = [Array]::LastIndexOf($output, $environmentMarker)
     if ($environmentMarkerIndex -lt 0) {
-        throw "cmd.exe did not return the environment marker for '$FilePath' (exit code: $cmdExitCode; output lines: $($output.Count))."
+        $markerOutput = @($output | Where-Object { ([string]$_).Contains($token) }) -join '; '
+        throw "cmd.exe did not return the environment marker for '$FilePath' (exit code: $cmdExitCode; output lines: $($output.Count); marker output: $markerOutput)."
     }
 
     if ([Array]::LastIndexOf($output, $successMarker, $environmentMarkerIndex) -lt 0) {
